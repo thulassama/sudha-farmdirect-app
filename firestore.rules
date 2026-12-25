@@ -1,0 +1,342 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default-deny everything unless explicitly allowed below
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRole(role) {
+      return role in ['FARMER', 'BUYER'];
+    }
+
+    function isValidCategory(category) {
+      return category in ['VEGETABLES', 'FRUITS', 'GRAINS', 'DAIRY', 'SPICES', 'HONEY'];
+    }
+
+    function isValidListingStatus(status) {
+      return status in ['ACTIVE', 'PAUSED', 'SOLD_OUT'];
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['PENDING', 'CONFIRMED', 'READY', 'COMPLETED', 'CANCELLED'];
+    }
+
+    function isValidFulfillment(ft) {
+      return ft in ['FARM_PICKUP', 'DIRECT_DELIVERY'];
+    }
+
+    function isValidParticipantPair(uids) {
+      return uids is list &&
+             uids.size() == 2 &&
+             uids[0] is string &&
+             uids[1] is string &&
+             uids[0] != uids[1] &&
+             isValidId(uids[0]) &&
+             isValidId(uids[1]);
+    }
+
+    // --- Entity Validators (called on BOTH create and update) ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             isValidRole(data.role) &&
+             data.farmOrBusinessName is string && data.farmOrBusinessName.size() <= 80 &&
+             data.location is string && data.location.size() <= 80 &&
+             data.bio is string && data.bio.size() <= 300 &&
+             data.verifiedFarmer is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidSavedItem(data) {
+      return data.listingId is string && isValidId(data.listingId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 80 &&
+             data.pricePerUnit is number && data.pricePerUnit > 0 && data.pricePerUnit <= 100000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             isValidCategory(data.category) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidListing(data) {
+      return data.farmerId is string && isValidId(data.farmerId) &&
+             data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 60 &&
+             data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 80 &&
+             data.location is string && data.location.size() >= 1 && data.location.size() <= 80 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             isValidCategory(data.category) &&
+             data.description is string && data.description.size() <= 500 &&
+             data.pricePerUnit is number && data.pricePerUnit > 0 && data.pricePerUnit <= 100000 &&
+             data.marketRetailPrice is number && data.marketRetailPrice >= 0 && data.marketRetailPrice <= 150000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             data.availableQty is int && data.availableQty >= 0 && data.availableQty <= 100000 &&
+             data.minOrderQty is int && data.minOrderQty >= 1 && data.minOrderQty <= 10000 &&
+             data.harvestDate is string && data.harvestDate.size() >= 1 && data.harvestDate.size() <= 30 &&
+             data.organic is bool &&
+             isValidListingStatus(data.status) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.listingId is string && isValidId(data.listingId) &&
+             data.listingTitle is string && data.listingTitle.size() >= 1 && data.listingTitle.size() <= 80 &&
+             isValidCategory(data.category) &&
+             data.farmerId is string && isValidId(data.farmerId) &&
+             data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 60 &&
+             data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 80 &&
+             data.buyerId is string && isValidId(data.buyerId) &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+             isValidParticipantPair(data.participantUids) &&
+             data.farmerId in data.participantUids &&
+             data.buyerId in data.participantUids &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 100000 &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 100000 &&
+             data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 10000000 &&
+             data.estimatedSavings is number && data.estimatedSavings >= 0 && data.estimatedSavings <= 10000000 &&
+             data.deliveryNote is string && data.deliveryNote.size() <= 300 &&
+             isValidFulfillment(data.fulfillmentType) &&
+             isValidOrderStatus(data.status) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data) {
+      return isValidParticipantPair(data.participantUids) &&
+             data.farmerId is string && isValidId(data.farmerId) &&
+             data.farmerName is string && data.farmerName.size() >= 1 && data.farmerName.size() <= 60 &&
+             data.farmName is string && data.farmName.size() >= 1 && data.farmName.size() <= 80 &&
+             data.buyerId is string && isValidId(data.buyerId) &&
+             data.buyerName is string && data.buyerName.size() >= 1 && data.buyerName.size() <= 60 &&
+             data.farmerId in data.participantUids &&
+             data.buyerId in data.participantUids &&
+             data.lastMessage is string && data.lastMessage.size() <= 300 &&
+             data.lastListingTitle is string && data.lastListingTitle.size() <= 80 &&
+             data.lastSenderId is string && isValidId(data.lastSenderId) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && isValidId(data.senderId) &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             isValidParticipantPair(data.participantUids) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             (!('offerPrice' in data) || (data.offerPrice is number && data.offerPrice >= 0 && data.offerPrice <= 100000)) &&
+             (!('offerQty' in data) || (data.offerQty is int && data.offerQty >= 1 && data.offerQty <= 100000)) &&
+             data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verifiedFarmer == false &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'farmOrBusinessName', 'location', 'bio', 'verifiedFarmer', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'role', 'farmOrBusinessName', 'location', 'bio', 'verifiedFarmer', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().verifiedFarmer == existing().verifiedFarmer &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'farmOrBusinessName', 'location', 'bio', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /saved/{listingId} {
+        allow get: if isSignedIn() && isValidId(listingId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(listingId) &&
+                         request.auth.uid == userId &&
+                         isValidSavedItem(incoming()) &&
+                         incoming().listingId == listingId &&
+                         incoming().keys().hasAll(['listingId', 'title', 'farmName', 'pricePerUnit', 'unit', 'category', 'createdAt']) &&
+                         incoming().keys().hasOnly(['listingId', 'title', 'farmName', 'pricePerUnit', 'unit', 'category', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(listingId) && request.auth.uid == userId;
+      }
+    }
+
+    match /listings/{listingId} {
+      allow get: if isSignedIn() &&
+                    isValidId(listingId) &&
+                    (existing().status == 'ACTIVE' || existing().farmerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.status == 'ACTIVE' || resource.data.farmerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       incoming().farmerId == request.auth.uid &&
+                       incoming().keys().hasAll(['farmerId', 'farmerName', 'farmName', 'location', 'title', 'category', 'description', 'pricePerUnit', 'marketRetailPrice', 'unit', 'availableQty', 'minOrderQty', 'harvestDate', 'organic', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['farmerId', 'farmerName', 'farmName', 'location', 'title', 'category', 'description', 'pricePerUnit', 'marketRetailPrice', 'unit', 'availableQty', 'minOrderQty', 'harvestDate', 'organic', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       isValidListing(incoming()) &&
+                       existing().farmerId == request.auth.uid &&
+                       incoming().farmerId == existing().farmerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'farmerName', 'farmName', 'location', 'title', 'category', 'description',
+                         'pricePerUnit', 'marketRetailPrice', 'unit', 'availableQty', 'minOrderQty',
+                         'harvestDate', 'organic', 'status', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(listingId) &&
+                       existing().farmerId == request.auth.uid;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    request.auth.uid in existing().participantUids;
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().farmerId != request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['listingId', 'listingTitle', 'category', 'farmerId', 'farmerName', 'farmName', 'buyerId', 'buyerName', 'participantUids', 'quantity', 'unit', 'unitPrice', 'totalAmount', 'estimatedSavings', 'deliveryNote', 'fulfillmentType', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['listingId', 'listingTitle', 'category', 'farmerId', 'farmerName', 'farmName', 'buyerId', 'buyerName', 'participantUids', 'quantity', 'unit', 'unitPrice', 'totalAmount', 'estimatedSavings', 'deliveryNote', 'fulfillmentType', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       exists(/databases/$(database)/documents/listings/$(incoming().listingId));
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       !(existing().status in ['COMPLETED', 'CANCELLED']) &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().farmerId == existing().farmerId &&
+                       incoming().listingId == existing().listingId &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       (
+                         // Tier 1: Farmer fulfillment transitions
+                         (existing().farmerId == request.auth.uid && (
+                           (existing().status == 'PENDING' && incoming().status in ['CONFIRMED', 'CANCELLED']) ||
+                           (existing().status == 'CONFIRMED' && incoming().status in ['READY', 'CANCELLED']) ||
+                           (existing().status == 'READY' && incoming().status == 'COMPLETED')
+                         )) ||
+                         // Tier 2: Buyer cancel pending or confirm pickup/delivery completed
+                         (existing().buyerId == request.auth.uid && (
+                           (existing().status == 'PENDING' && incoming().status == 'CANCELLED') ||
+                           (existing().status == 'READY' && incoming().status == 'COMPLETED')
+                         ))
+                       );
+
+      allow delete: if false;
+    }
+
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() &&
+                    isValidId(conversationId) &&
+                    request.auth.uid in existing().participantUids;
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in incoming().participantUids &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       incoming().keys().hasAll(['participantUids', 'farmerId', 'farmerName', 'farmName', 'buyerId', 'buyerName', 'lastMessage', 'lastListingTitle', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['participantUids', 'farmerId', 'farmerName', 'farmName', 'buyerId', 'buyerName', 'lastMessage', 'lastListingTitle', 'lastSenderId', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming()) &&
+                       request.auth.uid in existing().participantUids &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().farmerId == existing().farmerId &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderId == request.auth.uid &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastListingTitle', 'lastSenderId', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidId(conversationId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().participantUids;
+
+        allow list: if isSignedIn() &&
+                       request.auth.uid in resource.data.participantUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming()) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().participantUids &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'participantUids', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'participantUids', 'text', 'offerPrice', 'offerQty', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participantUids;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Sudhakar FarmDirect</string>
+    <string name="auth_tagline">Harvest straight from the field</string>
+    <string name="auth_subtitle">Connect directly with local farmers and buyers with zero mediator commission.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_badge_zero_fees">0% Mediator Fees</string>
+    <string name="auth_badge_direct_chat">Direct Negotiation</string>
+    <string name="auth_badge_fair_price">100% To Farmers</string>
+    <string name="nav_market">Market</string>
+    <string name="nav_sell">Sell</string>
+    <string name="nav_orders">Orders</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_sign_out">Sign out</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+</resources>

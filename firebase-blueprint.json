@@ -1,0 +1,148 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile document for a farmer or direct buyer/owner account. No email, phone, or home address is stored here.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "role": { "type": "string", "enum": ["FARMER", "BUYER"], "description": "Primary role in the marketplace." },
+        "farmOrBusinessName": { "type": "string", "description": "Farm name for farmers or business/kitchen name for owners." },
+        "location": { "type": "string", "description": "Town, district, or market region." },
+        "bio": { "type": "string", "description": "Short farm story or sourcing focus." },
+        "verifiedFarmer": { "type": "boolean", "description": "Server-controlled verification badge; always false on client create." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "role", "farmOrBusinessName", "location", "bio", "verifiedFarmer", "createdAt", "updatedAt"]
+    },
+    "SavedListing": {
+      "title": "SavedListing",
+      "description": "Buyer bookmark for a favorite direct farm listing.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string", "description": "Referenced listing document ID." },
+        "title": { "type": "string" },
+        "farmName": { "type": "string" },
+        "pricePerUnit": { "type": "number" },
+        "unit": { "type": "string" },
+        "category": { "type": "string", "enum": ["VEGETABLES", "FRUITS", "GRAINS", "DAIRY", "SPICES", "HONEY"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["listingId", "title", "farmName", "pricePerUnit", "unit", "category", "createdAt"]
+    },
+    "ProductListing": {
+      "title": "ProductListing",
+      "description": "Direct farm-gate product listing published by a farmer with transparent retail comparison pricing.",
+      "type": "object",
+      "properties": {
+        "farmerId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "farmerName": { "type": "string" },
+        "farmName": { "type": "string" },
+        "location": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["VEGETABLES", "FRUITS", "GRAINS", "DAIRY", "SPICES", "HONEY"] },
+        "description": { "type": "string" },
+        "pricePerUnit": { "type": "number" },
+        "marketRetailPrice": { "type": "number" },
+        "unit": { "type": "string" },
+        "availableQty": { "type": "integer" },
+        "minOrderQty": { "type": "integer" },
+        "harvestDate": { "type": "string" },
+        "organic": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "SOLD_OUT"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["farmerId", "farmerName", "farmName", "location", "title", "category", "description", "pricePerUnit", "marketRetailPrice", "unit", "availableQty", "minOrderQty", "harvestDate", "organic", "status", "createdAt", "updatedAt"]
+    },
+    "DirectOrder": {
+      "title": "DirectOrder",
+      "description": "Direct order placed between a buyer/owner and a farmer with zero mediator fees.",
+      "type": "object",
+      "properties": {
+        "listingId": { "type": "string" },
+        "listingTitle": { "type": "string" },
+        "category": { "type": "string", "enum": ["VEGETABLES", "FRUITS", "GRAINS", "DAIRY", "SPICES", "HONEY"] },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "farmName": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "quantity": { "type": "integer" },
+        "unit": { "type": "string" },
+        "unitPrice": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "estimatedSavings": { "type": "number" },
+        "deliveryNote": { "type": "string" },
+        "fulfillmentType": { "type": "string", "enum": ["FARM_PICKUP", "DIRECT_DELIVERY"] },
+        "status": { "type": "string", "enum": ["PENDING", "CONFIRMED", "READY", "COMPLETED", "CANCELLED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["listingId", "listingTitle", "category", "farmerId", "farmerName", "farmName", "buyerId", "buyerName", "participantUids", "quantity", "unit", "unitPrice", "totalAmount", "estimatedSavings", "deliveryNote", "fulfillmentType", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct message thread between a farmer and a buyer/owner.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "farmerId": { "type": "string" },
+        "farmerName": { "type": "string" },
+        "farmName": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "buyerName": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "lastListingTitle": { "type": "string" },
+        "lastSenderId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["participantUids", "farmerId", "farmerName", "farmName", "buyerId", "buyerName", "lastMessage", "lastListingTitle", "lastSenderId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message or direct price offer within a farmer-buyer conversation.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "text": { "type": "string" },
+        "offerPrice": { "type": "number" },
+        "offerQty": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["senderId", "senderName", "participantUids", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profiles for farmers and direct buyers."
+    },
+    "/users/{userId}/saved/{listingId}": {
+      "schema": { "$ref": "#/entities/SavedListing" },
+      "description": "Owner-only saved/bookmarked direct farm listings."
+    },
+    "/listings/{listingId}": {
+      "schema": { "$ref": "#/entities/ProductListing" },
+      "description": "Farm-direct product listings browsable when ACTIVE and editable only by the owning farmer."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/DirectOrder" },
+      "description": "Direct orders visible and transitionable only by the buyer and farmer participants."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Direct chat threads between farmers and buyers."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Append-only direct chat messages and price offers."
+    }
+  }
+}

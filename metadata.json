@@ -1,0 +1,6 @@
+{
+  "name": "Sudhakar FarmDirect",
+  "description": "A direct farm-to-buyer marketplace where farmers list fresh harvests and connect directly with owners and buyers with zero mediators.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
